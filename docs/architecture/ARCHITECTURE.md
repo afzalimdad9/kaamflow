@@ -21,6 +21,16 @@ business rules are verified before any database or media operation.
 Firebase Admin SDK stays server-side and is imported only through
 `src/lib/firebase/admin.ts`, which is protected by `server-only`.
 
+## Authentication
+
+Session cookies, CSRF, origin checks and the server-only Firebase Admin boundary
+are documented in `docs/architecture/AUTHENTICATION.md`.
+
+## Business domains
+
+Tenant layout, authorization rules, job workflow, payment ledger and file
+security are documented in `docs/architecture/BUSINESS-DOMAINS.md`.
+
 ## Data boundary
 
 Firestore is organized under `businesses/{businessId}`. Customers, jobs,

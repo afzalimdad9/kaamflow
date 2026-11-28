@@ -6,8 +6,9 @@ KaamFlow is a security-first, multi-tenant business operations platform for
 local businesses. It centralizes customers, jobs, configurable industry
 workflows, private files, payment records and reporting in one workspace.
 
-Current status: Phase 1 foundation. Authentication, tenancy and business
-features are implemented in later phases.
+Current status: core product workflows are implemented. Production deployment,
+backup restoration, monitoring configuration and live credentials remain
+operational tasks.
 
 ## Stack
 
@@ -15,7 +16,7 @@ features are implemented in later phases.
 - Tailwind CSS and shadcn/ui
 - Firebase Authentication and Cloud Firestore
 - Firebase Admin SDK and Firebase Emulator Suite
-- ImageKit (configured in a later phase)
+- ImageKit upload authorization with private keys kept server-side
 - Zod, React Hook Form, Vitest, Playwright
 
 ## Local development

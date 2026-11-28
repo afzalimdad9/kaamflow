@@ -54,6 +54,18 @@ Status: Mandatory
 - Avoid exposing tenant existence.
 - Enforce pagination and query limits.
 
+## Implemented controls
+
+- Secure Firebase session cookies with revocation and recent-auth checks.
+- Same-origin and double-submit CSRF checks on every cookie-authenticated
+  mutation.
+- Per-endpoint rate limits.
+- Server-side tenant membership, permission and resource ownership checks.
+- Append-only payment events with transactional balance snapshots and
+  idempotency keys.
+- Server-generated ImageKit upload authorization with MIME and size checks.
+- Append-only audit events for sensitive operations.
+
 ## Financial operations
 
 - Immutable payment ledger.
