@@ -10,6 +10,9 @@ export type JobTypeRecordInput = {
   name: string;
   version: number;
   fields: JobTypeFieldDefinition[];
+  industry?: string | null;
+  description?: string | null;
+  active?: boolean;
 };
 
 function jobTypeCollection(businessId: string) {
@@ -43,6 +46,9 @@ export function toJobType(id: string, data: Record<string, unknown>): JobType {
   return {
     id,
     name: typeof data.name === "string" ? data.name : id,
+    industry: typeof data.industry === "string" ? data.industry : null,
+    description: typeof data.description === "string" ? data.description : null,
+    active: data.active !== false,
     version: typeof data.version === "number" ? data.version : 1,
     fields: Array.isArray(data.fields)
       ? (data.fields as JobTypeFieldDefinition[])
@@ -82,6 +88,9 @@ export async function createJobTypeDocument(
 
   await reference.set({
     name: input.name,
+    industry: input.industry ?? null,
+    description: input.description ?? null,
+    active: input.active ?? true,
     version: input.version,
     fields: input.fields,
     createdAt: now,
@@ -91,11 +100,43 @@ export async function createJobTypeDocument(
   return {
     id: input.id,
     name: input.name,
+    industry: input.industry ?? null,
+    description: input.description ?? null,
+    active: input.active ?? true,
     version: input.version,
     fields: input.fields,
     createdAt: null,
     updatedAt: null,
   };
+}
+
+export async function updateJobTypeDocument(
+  businessId: string,
+  jobTypeId: string,
+  input: JobTypeRecordInput,
+): Promise<JobType | null> {
+  const reference = jobTypeCollection(businessId).doc(jobTypeId);
+  const snapshot = await reference.get();
+
+  if (!snapshot.exists) {
+    return null;
+  }
+
+  await reference.update({
+    name: input.name,
+    industry: input.industry ?? null,
+    description: input.description ?? null,
+    active: input.active ?? true,
+    version: input.version,
+    fields: input.fields,
+    updatedAt: FieldValue.serverTimestamp(),
+  });
+
+  return getJobTypeDocument(businessId, jobTypeId);
+}
+
+export function newJobTypeId(businessId: string) {
+  return jobTypeCollection(businessId).doc().id;
 }
 
 export {

@@ -6,6 +6,10 @@ import { getAdminAuth, getAdminFirestore } from "@/lib/firebase/admin";
 import { hasPermission } from "@/modules/authorization/permissions";
 import type { AuthenticatedUser } from "@/modules/auth/domain/session";
 import type {
+  ConsumePortalLinkResult,
+  PortalLinkView,
+} from "@/modules/membership/types";
+import type {
   CustomerLink,
   PortalJob,
 } from "@/modules/portal/domain/customer-link";
@@ -15,7 +19,15 @@ import {
   getCustomerLink,
   setCustomerLink,
 } from "@/server/repositories/customer-link.repository";
-import type { TenantContext } from "@/server/services/membership.service";
+import {
+  consumePortalLinkRecord,
+  createPortalLinkRecord,
+  resolvePortalLinkTarget,
+} from "@/server/repositories/invitation.repository";
+import {
+  requireTenantContext,
+  type TenantContext,
+} from "@/server/services/membership.service";
 
 const PORTAL_JOB_LIMIT = 500;
 
@@ -191,4 +203,91 @@ export async function listPortalJobs(
       balancePaisa: Number(document.get("balancePaisa") ?? 0),
     }))
     .slice(pagination.offset, pagination.offset + pagination.limit);
+}
+
+export async function createPortalLinkForUser(
+  user: AuthenticatedUser,
+  businessId: string,
+  customerId: string,
+): Promise<PortalLinkView> {
+  const context = await requireTenantContext(
+    user,
+    businessId,
+    "customers.write",
+  );
+  const customerSnapshot = await customerReference(
+    context.businessId,
+    customerId,
+  ).get();
+
+  if (!customerSnapshot.exists) {
+    throw new AppError("CUSTOMER_NOT_FOUND", 404, "Customer not found.");
+  }
+
+  const { link, reused } = await createPortalLinkRecord(
+    context.businessId,
+    customerId,
+  );
+
+  if (!reused) {
+    await appendAuditEvent({
+      businessId: context.businessId,
+      actorUid: user.uid,
+      action: "portal.link.created",
+      resourceType: "portalLink",
+      resourceId: customerId,
+      metadata: { customerId },
+    });
+  }
+
+  return {
+    token: link.token,
+    url: `/portal/link/${link.token}`,
+    expiresAt: link.expiresAt,
+    reused,
+  };
+}
+
+export async function consumePortalLink(
+  user: AuthenticatedUser,
+  token: string,
+): Promise<ConsumePortalLinkResult> {
+  const target = await resolvePortalLinkTarget(token);
+
+  if (!target) {
+    throw new AppError(
+      "PORTAL_LINK_NOT_FOUND",
+      404,
+      "This portal link is invalid.",
+    );
+  }
+
+  await requireActiveBusiness(target.businessId);
+
+  const customerSnapshot = await customerReference(
+    target.businessId,
+    target.customerId,
+  ).get();
+
+  if (!customerSnapshot.exists) {
+    throw new AppError("CUSTOMER_NOT_FOUND", 404, "Customer not found.");
+  }
+
+  const result = await consumePortalLinkRecord(token, user);
+
+  await appendAuditEvent({
+    businessId: result.businessId,
+    actorUid: user.uid,
+    action: result.alreadyConsumedByUser
+      ? "portal.link.already_used"
+      : "portal.link.consumed",
+    resourceType: "portalLink",
+    resourceId: result.customerId,
+    metadata: {
+      customerId: result.customerId,
+      alreadyConsumedByUser: result.alreadyConsumedByUser,
+    },
+  });
+
+  return result;
 }

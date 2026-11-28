@@ -27,6 +27,7 @@ import {
   requireTenantContext,
   type TenantContext,
 } from "@/server/services/membership.service";
+import { getWorkflowSettingsForBusiness } from "@/server/services/workflow-settings.service";
 
 function assertJobVisible(context: TenantContext, job: Job) {
   if (
@@ -82,7 +83,7 @@ export async function createJobForUser(
 
   const jobType = await getJobType(context.businessId, input.jobTypeId);
 
-  if (!jobType) {
+  if (!jobType || !jobType.active) {
     throw new AppError("INVALID_REQUEST", 400, "Unknown job type.");
   }
 
@@ -249,7 +250,19 @@ export async function transitionJobStatusForUser(
 
   assertJobVisible(context, job);
 
-  if (!canTransitionJob(job.status, input.status)) {
+  if (job.status === "delivered") {
+    throw new AppError(
+      "INVALID_TRANSITION",
+      409,
+      "Delivered jobs must be reopened before changing status.",
+    );
+  }
+
+  const settings = await getWorkflowSettingsForBusiness(context.businessId);
+
+  if (
+    !canTransitionJob(job.status, input.status, settings.allowedTransitions)
+  ) {
     throw new AppError(
       "INVALID_TRANSITION",
       409,

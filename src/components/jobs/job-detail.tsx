@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { useAuth } from "@/components/auth/auth-provider";
 import { apiFetch } from "@/components/jobs/api";
+import { WhatsAppShareButton } from "@/components/jobs/whatsapp-share-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,8 +21,23 @@ import {
   createAsyncResource,
   useAsyncResource,
 } from "@/lib/hooks/use-async-resource";
-import { JOB_STATUSES } from "@/modules/authorization/workflow";
+import { cn } from "@/lib/utils";
+import type {
+  JobStatus,
+  WorkflowSettings,
+} from "@/modules/authorization/workflow";
 import type { Job } from "@/modules/jobs/types";
+
+type Member = {
+  uid: string;
+  businessId: string;
+  role: string;
+  status: string;
+};
+
+const selectClassName = cn(
+  "border-input placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 h-8 w-full min-w-0 rounded-lg border bg-transparent px-2.5 py-1 text-sm transition-colors outline-none focus-visible:ring-3",
+);
 
 function errorMessage(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
@@ -37,10 +54,45 @@ export function JobDetail({
   businessId: string;
   jobId: string;
 }) {
+  const { user } = useAuth();
   const [assignmentDraft, setAssignmentDraft] = useState<string | null>(null);
   const [reopenReason, setReopenReason] = useState("");
+  const [members, setMembers] = useState<Member[]>([]);
+  const [memberError, setMemberError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadMembers() {
+      try {
+        const data = await apiFetch<{ members: Member[] }>(
+          `/api/v1/businesses/${encodeURIComponent(businessId)}/members?limit=100`,
+        );
+
+        if (active) {
+          setMembers(
+            data.members.filter((member) => member.status === "active"),
+          );
+          setMemberError(null);
+        }
+      } catch (error) {
+        if (active) {
+          setMembers([]);
+          setMemberError(
+            errorMessage(error, "Could not load business members."),
+          );
+        }
+      }
+    }
+
+    void loadMembers();
+
+    return () => {
+      active = false;
+    };
+  }, [businessId]);
 
   const fetchJob = useCallback(async () => {
     const data = await apiFetch<{ job: Job }>(
@@ -56,25 +108,63 @@ export function JobDetail({
     error: loadError,
     refresh,
   } = useAsyncResource(jobResource);
-  const visibleError = error ?? loadError;
 
-  const nextStatus = job
-    ? (JOB_STATUSES[JOB_STATUSES.indexOf(job.status) + 1] ?? null)
-    : null;
+  const fetchSettings = useCallback(async () => {
+    const data = await apiFetch<{ settings: WorkflowSettings }>(
+      `/api/v1/businesses/${encodeURIComponent(businessId)}/settings/workflow`,
+    );
+
+    return data.settings;
+  }, [businessId]);
+
+  const settingsResource = useMemo(
+    () => createAsyncResource(fetchSettings),
+    [fetchSettings],
+  );
+  const { data: settings, error: settingsError } =
+    useAsyncResource(settingsResource);
+  const visibleError = error ?? loadError ?? settingsError;
+
+  const availableTransitions =
+    job && settings && job.status !== "delivered"
+      ? settings.allowedTransitions[job.status]
+      : [];
   const assignmentValue = assignmentDraft ?? job?.assignedTo ?? "";
+  const baseAssigneeOptions =
+    members.length > 0
+      ? members
+      : user
+        ? [
+            {
+              uid: user.uid,
+              businessId,
+              role: "employee",
+              status: "active",
+            },
+          ]
+        : [];
+  const assigneeOptions =
+    job?.assignedTo &&
+    !baseAssigneeOptions.some((member) => member.uid === job.assignedTo)
+      ? [
+          ...baseAssigneeOptions,
+          {
+            uid: job.assignedTo,
+            businessId,
+            role: "assigned",
+            status: "active",
+          },
+        ]
+      : baseAssigneeOptions;
 
-  async function handleStatusChange() {
-    if (!nextStatus) {
-      return;
-    }
-
+  async function handleStatusChange(status: JobStatus) {
     setPending(true);
     setError(null);
 
     try {
       await apiFetch(
         `/api/v1/businesses/${encodeURIComponent(businessId)}/jobs/${encodeURIComponent(jobId)}/status`,
-        { method: "POST", body: JSON.stringify({ status: nextStatus }) },
+        { method: "POST", body: JSON.stringify({ status }) },
       );
       await refresh();
     } catch (error) {
@@ -135,9 +225,16 @@ export function JobDetail({
           </p>
         </div>
 
-        <Button variant="outline" asChild>
-          <Link href={`/dashboard/${businessId}/jobs`}>Back to jobs</Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {job ? (
+            <WhatsAppShareButton
+              text={`${job.title} is ${job.status.replaceAll("_", " ")}. Balance: ${formatPaisa(job.balancePaisa)}.`}
+            />
+          ) : null}
+          <Button variant="outline" asChild>
+            <Link href={`/dashboard/${businessId}/jobs`}>Back to jobs</Link>
+          </Button>
+        </div>
       </header>
 
       {visibleError ? (
@@ -179,16 +276,21 @@ export function JobDetail({
               ) : null}
 
               <div className="flex flex-wrap gap-2">
-                {nextStatus ? (
-                  <Button
-                    onClick={() => void handleStatusChange()}
-                    disabled={pending}
-                  >
-                    Move to {nextStatus.replaceAll("_", " ")}
-                  </Button>
+                {availableTransitions.length > 0 ? (
+                  availableTransitions.map((status) => (
+                    <Button
+                      key={status}
+                      onClick={() => void handleStatusChange(status)}
+                      disabled={pending}
+                    >
+                      Move to {status.replaceAll("_", " ")}
+                    </Button>
+                  ))
                 ) : (
                   <p className="text-muted-foreground text-sm">
-                    This job is delivered.
+                    {job.status === "delivered"
+                      ? "This job is delivered. Reopen it to make changes."
+                      : "No status changes are configured from this stage."}
                   </p>
                 )}
               </div>
@@ -206,14 +308,26 @@ export function JobDetail({
             <CardContent>
               <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
                 <div className="flex-1 space-y-2">
-                  <Label htmlFor="job-assignee">Assigned user ID</Label>
-                  <Input
+                  <Label htmlFor="job-assignee">Assigned member</Label>
+                  <select
                     id="job-assignee"
+                    className={selectClassName}
                     value={assignmentValue}
                     onChange={(event) => setAssignmentDraft(event.target.value)}
-                    placeholder="Unassigned"
                     disabled={pending}
-                  />
+                  >
+                    <option value="">Unassigned</option>
+                    {assigneeOptions.map((member) => (
+                      <option key={member.uid} value={member.uid}>
+                        {member.uid} ({member.role})
+                      </option>
+                    ))}
+                  </select>
+                  {memberError ? (
+                    <p className="text-muted-foreground text-xs">
+                      {memberError} Only self-assignment is available.
+                    </p>
+                  ) : null}
                 </div>
                 <Button
                   onClick={() => void handleAssignmentSave()}

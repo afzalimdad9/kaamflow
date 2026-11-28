@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useMemo, useState, type FormEvent } from "react";
 
 import { apiFetch } from "@/components/customers/api";
+import { CustomerPortalLinkButton } from "@/components/customers/customer-portal-link-button";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -234,13 +235,22 @@ export function CustomersDashboard({ businessId }: { businessId: string }) {
             ) : (
               <ul className="divide-y">
                 {customers.map((customer) => (
-                  <li key={customer.id} className="py-3">
-                    <p className="font-medium">{customer.name}</p>
-                    <p className="text-muted-foreground text-sm">
-                      {[customer.phone, customer.email]
-                        .filter(Boolean)
-                        .join(" · ") || "No contact details"}
-                    </p>
+                  <li
+                    key={customer.id}
+                    className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-medium">{customer.name}</p>
+                      <p className="text-muted-foreground text-sm">
+                        {[customer.phone, customer.email]
+                          .filter(Boolean)
+                          .join(" · ") || "No contact details"}
+                      </p>
+                    </div>
+                    <CustomerPortalLinkButton
+                      businessId={businessId}
+                      customerId={customer.id}
+                    />
                   </li>
                 ))}
               </ul>

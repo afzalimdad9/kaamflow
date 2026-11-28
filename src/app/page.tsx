@@ -47,7 +47,15 @@ export default function HomePage() {
             KaamFlow
           </Link>
 
-          <Badge variant="secondary">Development preview</Badge>
+          <div className="flex items-center gap-6">
+            <Link
+              href="/portal"
+              className="text-muted-foreground hover:text-foreground text-sm transition-colors"
+            >
+              Customer portal
+            </Link>
+            <Badge variant="secondary">Development preview</Badge>
+          </div>
         </div>
       </header>
 
@@ -68,12 +76,18 @@ export default function HomePage() {
           </p>
 
           <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <Button disabled>
-              Coming soon
-              <ArrowRight className="ml-2 size-4" />
+            <Button asChild>
+              <Link href="/register">
+                Get started
+                <ArrowRight className="ml-2 size-4" />
+              </Link>
             </Button>
 
             <Button variant="outline" asChild>
+              <Link href="/login">Sign in</Link>
+            </Button>
+
+            <Button variant="ghost" asChild>
               <Link href="#features">Explore features</Link>
             </Button>
           </div>

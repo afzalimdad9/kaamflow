@@ -6,9 +6,10 @@ KaamFlow is a security-first, multi-tenant business operations platform for
 local businesses. It centralizes customers, jobs, configurable industry
 workflows, private files, payment records and reporting in one workspace.
 
-Current status: core product workflows are implemented. Production deployment,
-backup restoration, monitoring configuration and live credentials remain
-operational tasks.
+Current status: the product is deployed to `https://kaamflow-prod.vercel.app`
+with Firebase Auth, Firestore, ImageKit upload authorization, Vercel alerting,
+and a demo workspace seeder. Firestore backup scheduling is intentionally
+skipped because the Firebase project has billing disabled.
 
 ## Stack
 
@@ -23,17 +24,22 @@ operational tasks.
 
 ```bash
 corepack pnpm install
-cp .env.example .env.local
-corepack pnpm firebase:emulators
 corepack pnpm dev
 ```
 
-Open `http://localhost:3000` for the application and `http://127.0.0.1:4000`
-for the Firebase Emulator UI.
+Open `http://localhost:3000`. The existing `.env.local` targets the live
+Firebase project. To use emulators instead, start them with
+`corepack pnpm firebase:emulators` and use the emulator values from
+`.env.example` in a separate local environment.
+
+After signing in, open `/dashboard` and choose **Create demo workspace** to
+populate customers, job types, jobs, payments, audit events, and a customer
+portal link.
 
 ## Verification
 
 ```bash
+corepack pnpm format:check
 corepack pnpm check
 corepack pnpm build
 ```

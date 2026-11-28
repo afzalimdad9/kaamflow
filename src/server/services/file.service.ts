@@ -13,6 +13,7 @@ import { appendAuditEvent } from "@/server/repositories/audit.repository";
 import {
   createPendingFile,
   listFiles,
+  markFileUploaded,
   type FileView,
 } from "@/server/repositories/file.repository";
 import type { TenantContext } from "@/server/services/membership.service";
@@ -20,6 +21,11 @@ import type { TenantContext } from "@/server/services/membership.service";
 export type AuthorizedUpload = {
   upload: ImageKitUploadAuth;
   fileId: string;
+};
+
+export type CompleteFileUploadInput = {
+  fileId: string;
+  remoteFileId: string;
 };
 
 export async function authorizeFileUpload(
@@ -72,6 +78,39 @@ export async function listBusinessFiles(
   }
 
   return listFiles(ctx.businessId, pagination);
+}
+
+export async function completeFileUpload(
+  ctx: TenantContext,
+  input: CompleteFileUploadInput,
+): Promise<FileView> {
+  if (!hasPermission(ctx.membership.role, "files.write")) {
+    throw new AppError("FORBIDDEN", 403, "Access denied.");
+  }
+
+  const fileId = input.fileId.trim();
+  const remoteFileId = input.remoteFileId.trim();
+
+  if (!fileId || !remoteFileId) {
+    throw new AppError("INVALID_REQUEST", 400, "File reference is invalid.");
+  }
+
+  const file = await markFileUploaded(ctx.businessId, fileId, remoteFileId);
+
+  await appendAuditEvent({
+    businessId: ctx.businessId,
+    actorUid: ctx.user.uid,
+    action: "file.upload_completed",
+    resourceType: file.resourceType,
+    resourceId: file.resourceId,
+    metadata: {
+      fileId: file.id,
+      fileName: file.fileName,
+      remoteFileId,
+    },
+  });
+
+  return file;
 }
 
 export const createUploadAuth = authorizeFileUpload;

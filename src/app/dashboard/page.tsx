@@ -7,9 +7,11 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { BusinessCard } from "@/components/business/business-card";
 import { readApiData } from "@/components/business/client-api";
+import { DemoWorkspaceButton } from "@/components/business/demo-workspace-button";
 import { Button } from "@/components/ui/button";
 import {
   Card,
+  CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
@@ -22,6 +24,7 @@ export default function DashboardPage() {
   const { status, user, signOut } = useAuth();
   const [businesses, setBusinesses] = useState<Business[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
 
   useEffect(() => {
     if (status === "unauthenticated") {
@@ -64,7 +67,7 @@ export default function DashboardPage() {
     return () => {
       active = false;
     };
-  }, [status]);
+  }, [status, reloadToken]);
 
   async function handleSignOut() {
     await signOut();
@@ -120,6 +123,12 @@ export default function DashboardPage() {
               Create your first workspace to start tracking jobs and customers.
             </CardDescription>
           </CardHeader>
+
+          <CardContent>
+            <DemoWorkspaceButton
+              onSeeded={() => setReloadToken((token) => token + 1)}
+            />
+          </CardContent>
         </Card>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

@@ -14,6 +14,9 @@ export type JobTypeFieldDefinition = {
 export type JobType = {
   id: string;
   name: string;
+  industry: string | null;
+  description: string | null;
+  active: boolean;
   version: number;
   fields: JobTypeFieldDefinition[];
   createdAt: string | null;

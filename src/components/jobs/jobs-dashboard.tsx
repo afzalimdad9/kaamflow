@@ -1,8 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useMemo, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+} from "react";
 
+import { useAuth } from "@/components/auth/auth-provider";
 import { apiFetch } from "@/components/jobs/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -31,6 +38,13 @@ import type {
 const selectClassName = cn(
   "border-input placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 h-8 w-full min-w-0 rounded-lg border bg-transparent px-2.5 py-1 text-sm transition-colors outline-none focus-visible:ring-3",
 );
+
+type Member = {
+  uid: string;
+  businessId: string;
+  role: string;
+  status: string;
+};
 
 type JobForm = {
   customerId: string;
@@ -61,12 +75,47 @@ function formatPaisa(paisa: number) {
 }
 
 export function JobsDashboard({ businessId }: { businessId: string }) {
+  const { user } = useAuth();
   const [form, setForm] = useState<JobForm>(emptyForm);
   const [customFields, setCustomFields] = useState<
     Record<string, CustomFieldValue>
   >({});
+  const [members, setMembers] = useState<Member[]>([]);
+  const [memberError, setMemberError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadMembers() {
+      try {
+        const data = await apiFetch<{ members: Member[] }>(
+          `/api/v1/businesses/${encodeURIComponent(businessId)}/members?limit=100`,
+        );
+
+        if (active) {
+          setMembers(
+            data.members.filter((member) => member.status === "active"),
+          );
+          setMemberError(null);
+        }
+      } catch (error) {
+        if (active) {
+          setMembers([]);
+          setMemberError(
+            errorMessage(error, "Could not load business members."),
+          );
+        }
+      }
+    }
+
+    void loadMembers();
+
+    return () => {
+      active = false;
+    };
+  }, [businessId]);
 
   const fetchDashboard = useCallback(async () => {
     const base = `/api/v1/businesses/${encodeURIComponent(businessId)}`;
@@ -95,9 +144,34 @@ export function JobsDashboard({ businessId }: { businessId: string }) {
   } = useAsyncResource(dashboardResource);
 
   const customers = dashboardData?.customers ?? [];
-  const jobTypes = dashboardData?.jobTypes ?? [];
+  const jobTypes = (dashboardData?.jobTypes ?? []).filter(
+    (jobType) => jobType.active,
+  );
   const jobs = dashboardData?.jobs ?? [];
   const visibleError = error ?? loadError;
+  const assigneeOptions =
+    members.length > 0
+      ? members
+      : user
+        ? [
+            {
+              uid: user.uid,
+              businessId,
+              role: "employee",
+              status: "active",
+            },
+          ]
+        : [];
+
+  function assigneeLabel(uid: string | null) {
+    if (!uid) {
+      return null;
+    }
+
+    const member = members.find((candidate) => candidate.uid === uid);
+
+    return member ? `${member.uid} (${member.role})` : uid;
+  }
 
   const selectedJobType = jobTypes.find((type) => type.id === form.jobTypeId);
 
@@ -375,8 +449,9 @@ export function JobsDashboard({ businessId }: { businessId: string }) {
 
               <div className="space-y-2">
                 <Label htmlFor="job-assignee">Assigned to (optional)</Label>
-                <Input
+                <select
                   id="job-assignee"
+                  className={selectClassName}
                   value={form.assignedTo}
                   onChange={(event) =>
                     setForm((current) => ({
@@ -384,9 +459,20 @@ export function JobsDashboard({ businessId }: { businessId: string }) {
                       assignedTo: event.target.value,
                     }))
                   }
-                  placeholder="User ID"
                   disabled={pending}
-                />
+                >
+                  <option value="">Unassigned</option>
+                  {assigneeOptions.map((member) => (
+                    <option key={member.uid} value={member.uid}>
+                      {member.uid} ({member.role})
+                    </option>
+                  ))}
+                </select>
+                {memberError ? (
+                  <p className="text-muted-foreground text-xs">
+                    {memberError} Only self-assignment is available.
+                  </p>
+                ) : null}
               </div>
 
               <Button type="submit" disabled={pending}>
@@ -426,7 +512,9 @@ export function JobsDashboard({ businessId }: { businessId: string }) {
                     </div>
                     <p className="text-muted-foreground mt-1 text-sm">
                       {formatPaisa(job.pricePaisa)} · {job.jobTypeId}
-                      {job.assignedTo ? ` · ${job.assignedTo}` : ""}
+                      {assigneeLabel(job.assignedTo)
+                        ? ` · ${assigneeLabel(job.assignedTo)}`
+                        : ""}
                     </p>
                   </li>
                 ))}

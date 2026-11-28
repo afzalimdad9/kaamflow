@@ -1,7 +1,14 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+} from "react";
 
 import { apiFetch } from "@/components/payments/client-api";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +23,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import type { InvitationView } from "@/modules/membership/types";
 
 type Member = {
   uid: string;
@@ -30,37 +38,80 @@ const selectClass = cn(
   "border-input placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 h-8 w-full min-w-0 rounded-lg border bg-transparent px-2.5 py-1 text-sm transition-colors outline-none focus-visible:ring-3",
 );
 
+const subscribeNoop = () => () => {};
+
+function getOrigin() {
+  return window.location.origin;
+}
+
+function getServerOrigin() {
+  return "";
+}
+
 export function MembersView() {
   const params = useParams<{ businessId: string }>();
   const businessId = params?.businessId;
   const [members, setMembers] = useState<Member[]>([]);
+  const [invitations, setInvitations] = useState<InvitationView[]>([]);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<(typeof roles)[number]>("employee");
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const origin = useSyncExternalStore(
+    subscribeNoop,
+    getOrigin,
+    getServerOrigin,
+  );
+
+  const paths = useMemo(() => {
+    if (!businessId) {
+      return null;
+    }
+
+    const base = `/api/v1/businesses/${encodeURIComponent(businessId)}`;
+
+    return {
+      members: `${base}/members`,
+      invitations: `${base}/invitations`,
+    };
+  }, [businessId]);
+
+  const refresh = useCallback(async () => {
+    if (!paths) {
+      return;
+    }
+
+    const [memberData, invitationData] = await Promise.all([
+      apiFetch<{ members: Member[] }>(paths.members),
+      apiFetch<{ invitations: InvitationView[] }>(paths.invitations),
+    ]);
+
+    setMembers(memberData.members);
+    setInvitations(invitationData.invitations);
+  }, [paths]);
 
   useEffect(() => {
-    if (!businessId) {
+    if (!paths) {
       return;
     }
 
     let active = true;
-    const path = `/api/v1/businesses/${encodeURIComponent(businessId)}/members`;
 
     async function load() {
       try {
-        const data = await apiFetch<{ members: Member[] }>(path);
+        await refresh();
 
         if (active) {
-          setMembers(data.members);
           setError(null);
         }
       } catch (error) {
         if (active) {
           setError(
-            error instanceof Error ? error.message : "Could not load members.",
+            error instanceof Error
+              ? error.message
+              : "Could not load members and invitations.",
           );
         }
       } finally {
@@ -75,37 +126,54 @@ export function MembersView() {
     return () => {
       active = false;
     };
-  }, [businessId]);
+  }, [paths, refresh]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
     setNotice(null);
 
-    if (!businessId) {
+    if (!paths) {
       setError("Business identity is unavailable.");
       return;
     }
 
     setPending(true);
-    const path = `/api/v1/businesses/${encodeURIComponent(businessId)}/members`;
 
     try {
-      await apiFetch(path, {
-        method: "POST",
-        body: { email, role },
-      });
-      const data = await apiFetch<{ members: Member[] }>(path);
-
-      setMembers(data.members);
-      setNotice("Member added.");
+      const data = await apiFetch<{ invitation: InvitationView }>(
+        paths.invitations,
+        { method: "POST", body: { email, role } },
+      );
+      await refresh();
+      setNotice("Invitation created. Copy the accept link below.");
       setEmail("");
+      void navigator.clipboard
+        .writeText(`${window.location.origin}${data.invitation.acceptPath}`)
+        .then(() => setNotice("Invitation created and link copied."))
+        .catch(() =>
+          setNotice("Invitation created. Copy the accept link below."),
+        );
     } catch (error) {
       setError(
-        error instanceof Error ? error.message : "Could not add the member.",
+        error instanceof Error ? error.message : "Could not create the invite.",
       );
     } finally {
       setPending(false);
+    }
+  }
+
+  async function handleCopy(invitation: InvitationView) {
+    setError(null);
+    setNotice(null);
+
+    try {
+      await navigator.clipboard.writeText(
+        `${window.location.origin}${invitation.acceptPath}`,
+      );
+      setNotice("Invitation link copied.");
+    } catch {
+      setError("Could not copy the link. Select it and copy it manually.");
     }
   }
 
@@ -113,10 +181,10 @@ export function MembersView() {
     <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
       <Card>
         <CardHeader>
-          <CardTitle>Add member</CardTitle>
+          <CardTitle>Invite a member</CardTitle>
           <CardDescription>
-            The user must already have an account. Owner access cannot be
-            granted here.
+            The invitee can sign in or create an account with this email, then
+            open the accept link. Owner access cannot be granted here.
           </CardDescription>
         </CardHeader>
 
@@ -166,45 +234,106 @@ export function MembersView() {
             ) : null}
 
             <Button type="submit" className="w-full" disabled={pending}>
-              {pending ? "Adding..." : "Add member"}
+              {pending ? "Creating invite..." : "Create invite"}
             </Button>
           </form>
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Business members</CardTitle>
-          <CardDescription>
-            Access is enforced by server-side role checks.
-          </CardDescription>
-        </CardHeader>
+      <div className="grid min-w-0 gap-6">
+        <Card>
+          <CardHeader>
+            <CardTitle>Business members</CardTitle>
+            <CardDescription>
+              Access is enforced by server-side role checks.
+            </CardDescription>
+          </CardHeader>
 
-        <CardContent className="space-y-2">
-          {loading ? (
-            <p className="text-muted-foreground text-sm">Loading...</p>
-          ) : members.length === 0 ? (
-            <p className="text-muted-foreground text-sm">No members found.</p>
-          ) : (
-            members.map((member) => (
-              <div
-                key={member.uid}
-                className="flex items-center justify-between gap-4 rounded-lg border p-3 text-sm"
-              >
-                <p className="font-mono text-xs">{member.uid}</p>
-                <div className="flex items-center gap-2">
-                  <Badge variant="secondary" className="capitalize">
-                    {member.role}
-                  </Badge>
-                  <Badge variant="outline" className="capitalize">
-                    {member.status}
-                  </Badge>
+          <CardContent className="space-y-2">
+            {loading ? (
+              <p className="text-muted-foreground text-sm">Loading...</p>
+            ) : members.length === 0 ? (
+              <p className="text-muted-foreground text-sm">No members found.</p>
+            ) : (
+              members.map((member) => (
+                <div
+                  key={member.uid}
+                  className="flex items-center justify-between gap-4 rounded-lg border p-3 text-sm"
+                >
+                  <p className="font-mono text-xs">{member.uid}</p>
+                  <div className="flex items-center gap-2">
+                    <Badge variant="secondary" className="capitalize">
+                      {member.role}
+                    </Badge>
+                    <Badge variant="outline" className="capitalize">
+                      {member.status}
+                    </Badge>
+                  </div>
                 </div>
-              </div>
-            ))
-          )}
-        </CardContent>
-      </Card>
+              ))
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Pending invitations</CardTitle>
+            <CardDescription>
+              Each link is bound to its email address and expires after seven
+              days.
+            </CardDescription>
+          </CardHeader>
+
+          <CardContent className="space-y-2">
+            {loading ? (
+              <p className="text-muted-foreground text-sm">Loading...</p>
+            ) : invitations.length === 0 ? (
+              <p className="text-muted-foreground text-sm">
+                No pending invitations.
+              </p>
+            ) : (
+              invitations.map((invitation) => {
+                const url = origin
+                  ? `${origin}${invitation.acceptPath}`
+                  : invitation.acceptPath;
+
+                return (
+                  <div
+                    key={invitation.token}
+                    className="space-y-2 rounded-lg border p-3 text-sm"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="break-all">{invitation.email}</p>
+                      <div className="flex items-center gap-2">
+                        <Badge variant="secondary" className="capitalize">
+                          {invitation.role}
+                        </Badge>
+                        <Badge variant="outline" className="capitalize">
+                          {invitation.status}
+                        </Badge>
+                      </div>
+                    </div>
+                    <p className="text-muted-foreground text-xs break-all">
+                      {url}
+                    </p>
+                    <p className="text-muted-foreground text-xs">
+                      Expires {new Date(invitation.expiresAt).toLocaleString()}
+                    </p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={() => void handleCopy(invitation)}
+                    >
+                      Copy accept link
+                    </Button>
+                  </div>
+                );
+              })
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

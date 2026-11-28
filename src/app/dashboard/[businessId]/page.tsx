@@ -6,6 +6,7 @@ import { Suspense, useEffect, useState } from "react";
 
 import { useAuth } from "@/components/auth/auth-provider";
 import { readApiData } from "@/components/business/client-api";
+import { WorkspaceNav } from "@/components/business/workspace-nav";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -119,24 +120,28 @@ function BusinessWorkspace() {
           </CardHeader>
         </Card>
       ) : business ? (
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between gap-4">
-              <CardTitle className="text-xl">{business.name}</CardTitle>
-              <Badge variant="secondary" className="capitalize">
-                {business.status}
-              </Badge>
-            </div>
-            <CardDescription className="capitalize">
-              {business.industry.replaceAll("_", " ")}
-            </CardDescription>
-          </CardHeader>
+        <div className="space-y-6">
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between gap-4">
+                <CardTitle className="text-xl">{business.name}</CardTitle>
+                <Badge variant="secondary" className="capitalize">
+                  {business.status}
+                </Badge>
+              </div>
+              <CardDescription className="capitalize">
+                {business.industry.replaceAll("_", " ")}
+              </CardDescription>
+            </CardHeader>
 
-          <CardContent className="text-muted-foreground text-sm">
-            Tenant access verified. Customer, job, and payment tools will be
-            available here in the next phase.
-          </CardContent>
-        </Card>
+            <CardContent className="text-muted-foreground text-sm">
+              Tenant access verified. Choose a tool below to manage this
+              workspace.
+            </CardContent>
+          </Card>
+
+          <WorkspaceNav businessId={business.id} />
+        </div>
       ) : null}
     </main>
   );
