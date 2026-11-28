@@ -1,69 +1,149 @@
-import Image from "next/image";
+import {
+  ArrowRight,
+  BriefcaseBusiness,
+  CheckCircle2,
+  ShieldCheck,
+  Users,
+} from "lucide-react";
+import Link from "next/link";
+import { Suspense } from "react";
 
-export default function Home() {
+import { CopyrightYear } from "@/components/shared/copyright-year";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
+
+const features = [
+  {
+    icon: Users,
+    title: "Customer management",
+    description: "Keep customer information and business history organized.",
+  },
+  {
+    icon: BriefcaseBusiness,
+    title: "Job management",
+    description: "Track work, assignments, deadlines, and delivery progress.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Security first",
+    description: "Build business operations around strict access controls.",
+  },
+];
+
+export default function HomePage() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
+    <main className="bg-background min-h-screen">
+      <header className="border-b">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
+          <Link href="/" className="text-xl font-bold tracking-tight">
+            KaamFlow
+          </Link>
+
+          <Badge variant="secondary">Development preview</Badge>
+        </div>
+      </header>
+
+      <section className="mx-auto max-w-7xl px-6 py-24">
+        <div className="mx-auto max-w-3xl text-center">
+          <Badge variant="outline" className="mb-6">
+            Business operations, simplified.
+          </Badge>
+
+          <h1 className="text-4xl font-bold tracking-tight sm:text-6xl">
+            Run your business.
+            <span className="text-primary block">Not your paperwork.</span>
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+
+          <p className="text-muted-foreground mx-auto mt-6 max-w-2xl text-lg">
+            Manage customers, jobs, payments, and daily business operations from
+            one secure workspace.
+          </p>
+
+          <div className="mt-8 flex flex-wrap justify-center gap-3">
+            <Button disabled>
+              Coming soon
+              <ArrowRight className="ml-2 size-4" />
+            </Button>
+
+            <Button variant="outline" asChild>
+              <Link href="#features">Explore features</Link>
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      <Separator />
+
+      <section id="features" className="mx-auto max-w-7xl px-6 py-20">
+        <div className="mb-10">
+          <h2 className="text-3xl font-bold tracking-tight">
+            Everything in one workspace.
+          </h2>
+
+          <p className="text-muted-foreground mt-3">
+            One platform designed for the way local businesses actually operate.
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+        <div className="grid gap-6 md:grid-cols-3">
+          {features.map((feature) => {
+            const Icon = feature.icon;
+
+            return (
+              <Card key={feature.title}>
+                <CardHeader>
+                  <div className="bg-primary/10 text-primary mb-3 flex size-11 items-center justify-center rounded-lg">
+                    <Icon className="size-5" />
+                  </div>
+
+                  <CardTitle>{feature.title}</CardTitle>
+
+                  <CardDescription>{feature.description}</CardDescription>
+                </CardHeader>
+              </Card>
+            );
+          })}
         </div>
-      </main>
-    </div>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-6 pb-20">
+        <Card className="bg-muted/40">
+          <CardContent className="flex flex-col items-start justify-between gap-5 p-8 sm:flex-row sm:items-center">
+            <div>
+              <h2 className="text-xl font-semibold">
+                Built around business security.
+              </h2>
+
+              <p className="text-muted-foreground mt-2 text-sm">
+                Every business gets its own protected workspace.
+              </p>
+            </div>
+
+            <div className="text-muted-foreground flex items-center gap-2 text-sm">
+              <CheckCircle2 className="text-primary size-5" />
+              Security-first architecture
+            </div>
+          </CardContent>
+        </Card>
+      </section>
+
+      <footer className="border-t">
+        <div className="text-muted-foreground mx-auto max-w-7xl px-6 py-6 text-sm">
+          ©{" "}
+          <Suspense fallback="">
+            <CopyrightYear />
+          </Suspense>{" "}
+          KaamFlow. All rights reserved.
+        </div>
+      </footer>
+    </main>
   );
 }
