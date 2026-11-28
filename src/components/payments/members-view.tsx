@@ -296,6 +296,7 @@ export function MembersView() {
                 const url = origin
                   ? `${origin}${invitation.acceptPath}`
                   : invitation.acceptPath;
+                const mailtoUrl = `mailto:${invitation.email}?body=${encodeURIComponent(url)}`;
 
                 return (
                   <div
@@ -319,14 +320,19 @@ export function MembersView() {
                     <p className="text-muted-foreground text-xs">
                       Expires {new Date(invitation.expiresAt).toLocaleString()}
                     </p>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="xs"
-                      onClick={() => void handleCopy(invitation)}
-                    >
-                      Copy accept link
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        onClick={() => void handleCopy(invitation)}
+                      >
+                        Copy accept link
+                      </Button>
+                      <Button variant="outline" size="xs" asChild>
+                        <a href={mailtoUrl}>Email invite</a>
+                      </Button>
+                    </div>
                   </div>
                 );
               })

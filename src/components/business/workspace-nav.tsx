@@ -5,6 +5,8 @@ import {
   BarChart3,
   Bell,
   BriefcaseBusiness,
+  CreditCard,
+  Download,
   ExternalLink,
   FileText,
   LineChart,
@@ -67,6 +69,18 @@ export function WorkspaceNav({ businessId }: { businessId: string }) {
       description: "Charges, refunds, and balances.",
       href: `${base}/payments`,
       icon: Wallet,
+    },
+    {
+      title: t("nav.billing"),
+      description: t("nav.billingDescription"),
+      href: `${base}/billing`,
+      icon: CreditCard,
+    },
+    {
+      title: t("nav.backup"),
+      description: t("nav.backupDescription"),
+      href: `${base}/backup`,
+      icon: Download,
     },
     {
       title: t("nav.members"),

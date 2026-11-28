@@ -14,6 +14,13 @@ import {
 import { JOB_STATUSES } from "@/modules/authorization/workflow";
 import { hasTranslationKey } from "@/lib/i18n";
 
+type TimelineEntry = {
+  date: string;
+  jobsCreated: number;
+  paymentsRecorded: number;
+  activity: number;
+};
+
 type BusinessReport = {
   customers: number;
   jobs: number;
@@ -21,6 +28,7 @@ type BusinessReport = {
   refundsPaisa: number;
   outstandingPaisa: number;
   jobsByStatus: Record<string, number>;
+  timeline: TimelineEntry[];
 };
 
 function StatCard({ label, value }: { label: string; value: string }) {
@@ -43,6 +51,26 @@ function ProgressBar({ percent }: { percent: number }) {
         className="bg-primary h-2 rounded-full"
         style={{ width: `${width}%` }}
       />
+    </div>
+  );
+}
+
+function TimelineMetric({
+  label,
+  value,
+  max,
+}: {
+  label: string;
+  value: number;
+  max: number;
+}) {
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center justify-between gap-2 text-xs">
+        <span className="text-muted-foreground">{label}</span>
+        <span className="font-medium">{value}</span>
+      </div>
+      <ProgressBar percent={(value / max) * 100} />
     </div>
   );
 }
@@ -91,6 +119,12 @@ export function AnalyticsDashboard({ businessId }: { businessId: string }) {
     return hasTranslationKey(key) ? t(key) : status;
   }
 
+  const timeline = report?.timeline ?? [];
+  const hasTimelineData = timeline.some(
+    (entry) =>
+      entry.jobsCreated > 0 || entry.paymentsRecorded > 0 || entry.activity > 0,
+  );
+
   if (loading) {
     return (
       <Card>
@@ -115,7 +149,7 @@ export function AnalyticsDashboard({ businessId }: { businessId: string }) {
     );
   }
 
-  if (!report || report.jobs === 0) {
+  if (!report || (report.jobs === 0 && !hasTimelineData)) {
     return (
       <Card>
         <CardContent>
@@ -140,7 +174,16 @@ export function AnalyticsDashboard({ businessId }: { businessId: string }) {
     ...statuses.map((status) => byStatus[status] ?? 0),
   );
   const delivered = byStatus.delivered ?? 0;
-  const deliveryRate = Math.round((delivered / report.jobs) * 100);
+  const deliveryRate =
+    report.jobs > 0 ? Math.round((delivered / report.jobs) * 100) : 0;
+  const maxTimelineValue = Math.max(
+    1,
+    ...timeline.flatMap((entry) => [
+      entry.jobsCreated,
+      entry.paymentsRecorded,
+      entry.activity,
+    ]),
+  );
   const grossPaisa =
     report.revenuePaisa + report.refundsPaisa + report.outstandingPaisa;
   const paymentMix = [
@@ -180,6 +223,47 @@ export function AnalyticsDashboard({ businessId }: { businessId: string }) {
 
       <Card>
         <CardHeader>
+          <CardTitle>{t("analytics.timeline")}</CardTitle>
+          <CardDescription>
+            {t("analytics.timelineDescription")}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {timeline.length === 0 ? (
+            <p className="text-muted-foreground text-sm">
+              {t("analytics.noData")}
+            </p>
+          ) : (
+            <div className="space-y-4">
+              {timeline.map((entry) => (
+                <div key={entry.date} className="space-y-2">
+                  <p className="font-mono text-xs">{entry.date}</p>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <TimelineMetric
+                      label={t("analytics.jobsCreated")}
+                      value={entry.jobsCreated}
+                      max={maxTimelineValue}
+                    />
+                    <TimelineMetric
+                      label={t("analytics.paymentsRecorded")}
+                      value={entry.paymentsRecorded}
+                      max={maxTimelineValue}
+                    />
+                    <TimelineMetric
+                      label={t("analytics.activity")}
+                      value={entry.activity}
+                      max={maxTimelineValue}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
           <CardTitle>{t("analytics.statusBreakdown")}</CardTitle>
           <CardDescription>
             {t("analytics.ofTotal", {
@@ -192,7 +276,8 @@ export function AnalyticsDashboard({ businessId }: { businessId: string }) {
           <div className="space-y-4">
             {statuses.map((status) => {
               const count = byStatus[status] ?? 0;
-              const percent = Math.round((count / report.jobs) * 100);
+              const percent =
+                report.jobs > 0 ? Math.round((count / report.jobs) * 100) : 0;
 
               return (
                 <div key={status} className="space-y-1">
@@ -222,7 +307,8 @@ export function AnalyticsDashboard({ businessId }: { businessId: string }) {
             <div className="space-y-4">
               {JOB_STATUSES.map((status) => {
                 const count = byStatus[status] ?? 0;
-                const percent = Math.round((count / report.jobs) * 100);
+                const percent =
+                  report.jobs > 0 ? Math.round((count / report.jobs) * 100) : 0;
 
                 return (
                   <div key={status} className="space-y-1">

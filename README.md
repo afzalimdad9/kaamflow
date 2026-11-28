@@ -8,7 +8,11 @@ workflows, private files, payment records and reporting in one workspace.
 
 Current status: the product is deployed to `https://kaamflow-prod.vercel.app`
 with Firebase Auth, Firestore, ImageKit upload authorization, Vercel alerting,
-and a demo workspace seeder. Firestore backup scheduling is intentionally
+and a demo workspace seeder. Workspaces include job types, workflow rules,
+invitations, customer portal links, files, reports, notifications, analytics
+with a 14-day timeline, plan selection, and owner-triggered JSON backups.
+Invitations can be shared by `mailto:` but are not sent by a mail provider,
+and plan selection does not process payments. Scheduled Firestore backups remain
 skipped because the Firebase project has billing disabled.
 
 ## Stack
@@ -44,5 +48,6 @@ corepack pnpm check
 corepack pnpm build
 ```
 
+`corepack pnpm check` runs lint, typecheck, and 78 tests across 20 files.
 See `docs/product/PRD.md` for product requirements and
 `docs/security/SECURITY-BASELINE.md` for mandatory security rules.
